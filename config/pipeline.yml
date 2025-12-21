@@ -1,0 +1,44 @@
+# ETL Pipeline Configuration
+pipeline:
+  # General Settings
+  name: heartbeat_economy_etl
+  version: "1.0"
+  
+  # Extraction Settings
+  extraction:
+    source: supabase
+    incremental_column: created_at
+    batch_size: ${ETL_BATCH_SIZE:10000}
+    lookback_hours: 1
+    
+  # Transformation Settings
+  transformation:
+    add_ingestion_timestamp: true
+    validate_schema: true
+    deduplicate: true
+    deduplication_key: [transaction_id, settlement_date]
+    
+  # Loading Settings
+  loading:
+    target: iceberg
+    write_mode: append
+    partition_by: settlement_date
+    sort_by: [event_timestamp]
+    
+  # Checkpoint Settings
+  checkpoint:
+    enabled: true
+    directory: ${ETL_CHECKPOINT_DIR:./checkpoints}
+    format: json
+    
+  # Error Handling
+  error_handling:
+    on_error: continue
+    max_errors: 100
+    error_log_path: ./logs/etl_errors.log
+    
+  # Monitoring
+  monitoring:
+    log_level: ${LOG_LEVEL:INFO}
+    metrics_enabled: true
+    alert_on_failure: false

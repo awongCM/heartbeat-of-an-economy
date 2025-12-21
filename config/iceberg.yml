@@ -1,0 +1,33 @@
+# Iceberg Catalog Configuration
+iceberg:
+  catalog:
+    type: rest
+    uri: ${ICEBERG_CATALOG_URI}
+    warehouse: ${ICEBERG_WAREHOUSE}
+    
+  # S3/MinIO Configuration
+  s3:
+    endpoint: ${MINIO_ENDPOINT}
+    access_key: ${MINIO_ACCESS_KEY}
+    secret_key: ${MINIO_SECRET_KEY}
+    region: ${AWS_REGION:us-east-1}
+    path_style_access: true
+
+  # Table Properties
+  table_properties:
+    write.format.default: parquet
+    write.parquet.compression-codec: snappy
+    write.metadata.compression-codec: gzip
+    commit.retry.num-retries: 3
+    
+  # Partitioning
+  partitioning:
+    fact_money_flow:
+      - field: settlement_date
+        transform: day
+    snapshot_economy_daily:
+      - field: snapshot_date
+        transform: month
+
+  # Namespace
+  namespace: heartbeat_economy

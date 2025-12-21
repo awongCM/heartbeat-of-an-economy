@@ -1,0 +1,44 @@
+# Data Generation Parameters
+
+# Entity Generation
+entities:
+  households:
+    count: 10000
+    income_distribution:
+      low: 0.40
+      middle: 0.50
+      high: 0.10
+    income_ranges:
+      low: [20000, 40000]
+      middle: [40000, 80000]
+      high: [80000, 200000]
+      
+  businesses:
+    count: 1000
+    size_distribution:
+      small: 0.70
+      medium: 0.20
+      large: 0.10
+    exporter_ratio: 0.20
+    importer_ratio: 0.30
+
+# Transaction Generation
+transactions:
+  daily_consumption_probability: 0.30
+  wage_payment_days: [1, 15]  # Bi-monthly
+  tax_payment_day: 1
+  social_transfer_days: [5, 15, 25]
+  
+  # Transaction amounts (multipliers of annual income/revenue)
+  wage_multiplier: 0.041667  # 1/24 for bi-monthly
+  consumption_multiplier: 0.002  # Daily average
+  tax_rate: 0.20
+  
+# Date Range
+date_range:
+  start_date: "2023-01-01"
+  end_date: "2024-12-31"
+
+# Randomization
+random_seed: 42
+variation_factor: 0.15  # +/- 15% variation in amounts

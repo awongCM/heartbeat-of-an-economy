@@ -1,0 +1,20 @@
+# Iceberg Catalog Configuration
+# This file is used to configure the Iceberg REST catalog connection
+
+catalog:
+  type: rest
+  uri: http://localhost:8181
+  warehouse: s3://warehouse/heartbeat
+  
+io-impl:
+  s3:
+    endpoint: http://localhost:9000
+    access-key-id: minioadmin
+    secret-access-key: minioadmin
+    path-style-access: true
+
+properties:
+  write.format.default: parquet
+  write.parquet.compression-codec: snappy
+  write.metadata.compression-codec: gzip
+  format-version: "2"
