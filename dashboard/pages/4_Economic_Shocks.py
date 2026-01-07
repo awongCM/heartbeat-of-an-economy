@@ -7,7 +7,7 @@ import streamlit as st
 import pandas as pd
 from datetime import datetime, timedelta
 
-from components.charts import create_line_chart, create_area_chart
+from components.charts import create_line_chart, create_area_chart, create_bar_chart
 from components.metrics import MetricGrid, format_currency
 
 st.set_page_config(page_title="Economic Shocks", page_icon="💥", layout="wide")
