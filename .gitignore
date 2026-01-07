@@ -87,3 +87,10 @@ metadata/
 tmp/
 temp/
 *.tmp
+
+# ETL Checkpoints (runtime state)
+checkpoints/
+
+# Supabase CLI temporary files
+supabase/.branches/
+supabase/.temp/
