@@ -82,7 +82,7 @@ def run_incremental_pipeline():
     logger.info("Extracting incremental data from Supabase...")
     raw_data = extractor.extract_incremental(last_checkpoint)
     
-    if not raw_data:
+    if raw_data.empty:
         logger.info("No new data to process")
         return
     

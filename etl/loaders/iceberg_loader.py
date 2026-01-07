@@ -22,7 +22,14 @@ class IcebergLoader:
         self.catalog = load_catalog(
             "rest",
             uri=catalog_uri,
-            warehouse=warehouse
+            warehouse=warehouse,
+            # S3 configuration for MinIO (using PyIceberg property names)
+            **{
+                "s3.endpoint": os.getenv("MINIO_ENDPOINT", "http://localhost:9000"),
+                "s3.access-key-id": os.getenv("AWS_ACCESS_KEY_ID", "minioadmin"),
+                "s3.secret-access-key": os.getenv("AWS_SECRET_ACCESS_KEY", "minioadmin"),
+                "s3.region": os.getenv("AWS_REGION", "us-east-1"),
+            }
         )
         
         self.namespace = "heartbeat_economy"
@@ -44,8 +51,44 @@ class IcebergLoader:
             # Get or create table
             table = self._get_or_create_table("fact_money_flow")
             
+            # Get Iceberg table schema
+            iceberg_schema = table.schema()
+            iceberg_column_names = [field.name for field in iceberg_schema.fields]
+            
+            # Filter and reorder data to match Iceberg schema
+            available_columns = [col for col in iceberg_column_names if col in data.columns]
+            data_filtered = data[available_columns].copy()
+            
+            # Convert pandas DataFrame to PyArrow table
+            import pyarrow as pa
+            import pyarrow.compute as pc
+            from decimal import Decimal
+            
+            # Convert amount to Decimal if needed
+            if 'amount' in data_filtered.columns:
+                data_filtered['amount'] = data_filtered['amount'].apply(lambda x: Decimal(str(x)) if pd.notnull(x) else None)
+            
+            # Convert to Arrow first
+            arrow_table = pa.Table.from_pandas(data_filtered)
+            
+            # Fix timestamp columns: remove timezone and convert ns to us
+            for col_name in arrow_table.column_names:
+                col = arrow_table.column(col_name)
+                if pa.types.is_timestamp(col.type):
+                    # Remove timezone if present, convert to microsecond precision
+                    if col.type.tz is not None:
+                        # Cast to timestamp without timezone (UTC)
+                        new_col = pc.cast(col, pa.timestamp('us'))
+                    elif col.type.unit == 'ns':
+                        # Just convert ns to us
+                        new_col = pc.cast(col, pa.timestamp('us'))
+                    else:
+                        continue
+                    idx = arrow_table.schema.get_field_index(col_name)
+                    arrow_table = arrow_table.set_column(idx, col_name, new_col)
+            
             # Write data (append mode)
-            table.append(data)
+            table.append(arrow_table)
             
             logger.info(f"Successfully loaded {len(data)} records")
             
