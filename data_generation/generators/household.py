@@ -87,16 +87,43 @@ class HouseholdGenerator:
         """Generate wage receipt transactions"""
         transactions = []
         
-        # Sample households receiving wages
-        # In reality, we'd track employment relationships
-        # For simulation, randomly select households
+        # Each household has a probability of receiving wages
+        # Approximately 60% of households are employed
+        num_wage_earners = int(self.num_households * 0.6)
         
-        # TODO: Implement wage generation logic
-        # This would create money_flow_events with:
-        # - source: business
-        # - target: household
-        # - flow_type: wage
-        # - amount: based on income bracket
+        for i in range(num_wage_earners):
+            household = {
+                "household_code": f"HH_{i+1:06d}",
+                "income_bracket": self.income_brackets[i % len(self.income_brackets)]
+            }
+            
+            # Random business as employer
+            employer = random.choice(businesses) if businesses else None
+            if not employer:
+                continue
+            
+            # Wage amount based on income bracket
+            base_wage = random.randint(
+                *self.income_ranges[household["income_bracket"]]
+            ) / 26  # Bi-weekly
+            
+            # Apply scenario multiplier if present
+            wage_amount = base_wage
+            if scenario:
+                wage_amount *= scenario.impact_multiplier
+            
+            transaction = {
+                "source_sector_code": employer["business_code"],
+                "target_sector_code": household["household_code"].split("_")[0],
+                "amount": round(wage_amount, 2),
+                "currency": "LOCAL",
+                "flow_type": "wage",
+                "settlement_date": transaction_date.isoformat(),
+                "event_timestamp": f"{transaction_date}T09:00:00Z",
+                "is_domestic": True,
+                "description": f"Wage payment from {employer['business_code']}"
+            }
+            transactions.append(transaction)
         
         return transactions
     
@@ -109,15 +136,45 @@ class HouseholdGenerator:
         """Generate consumption spending transactions"""
         transactions = []
         
-        # Each household has probability of making purchases
-        # Amount varies by income bracket
-        # Scenario can modify spending patterns
+        # Each household has a daily probability of spending
+        spending_probability = 0.4  # 40% chance of spending on any given day
         
-        # TODO: Implement consumption generation logic
-        # This would create money_flow_events with:
-        # - source: household
-        # - target: business
-        # - flow_type: consumption
-        # - amount: based on income and scenario multiplier
+        for i in range(self.num_households):
+            if random.random() > spending_probability:
+                continue
+            
+            household = {
+                "household_code": f"HH_{i+1:06d}",
+                "income_bracket": self.income_brackets[i % len(self.income_brackets)]
+            }
+            
+            # Random business as seller
+            seller = random.choice(businesses) if businesses else None
+            if not seller:
+                continue
+            
+            # Spending amount based on income bracket (daily)
+            daily_spend = random.uniform(
+                self.income_ranges[household["income_bracket"]][0] / 365,
+                self.income_ranges[household["income_bracket"]][1] / 365
+            )
+            
+            # Apply scenario multiplier if present
+            spend_amount = daily_spend
+            if scenario:
+                spend_amount *= scenario.impact_multiplier
+            
+            transaction = {
+                "source_sector_code": household["household_code"].split("_")[0],
+                "target_sector_code": seller["business_code"],
+                "amount": round(spend_amount, 2),
+                "currency": "LOCAL",
+                "flow_type": "consumption",
+                "settlement_date": transaction_date.isoformat(),
+                "event_timestamp": f"{transaction_date}T{random.randint(9, 18):02d}:{random.randint(0, 59):02d}:00Z",
+                "is_domestic": True,
+                "description": f"Consumption spending at {seller['business_code']}"
+            }
+            transactions.append(transaction)
         
         return transactions

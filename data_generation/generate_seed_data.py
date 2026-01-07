@@ -15,6 +15,8 @@ from .generators.business import BusinessGenerator
 from .generators.government import GovernmentGenerator
 from .generators.foreign_trade import ForeignTradeGenerator
 from .generators.scenarios import ScenarioManager
+from .generators.transaction_mapper import TransactionMapper
+from .db_writer import DatabaseWriter
 
 
 def load_config(config_path: str = "data_generation/config/generation_params.yml") -> dict:
@@ -49,6 +51,10 @@ def generate_all_data(
     logger.info(f"Starting data generation from {start_date} to {end_date}")
     logger.info(f"Generating {num_households} households and {num_businesses} businesses")
     
+    # Initialize database writer
+    use_supabase = os.getenv("USE_SUPABASE", "true").lower() == "true"
+    db_writer = DatabaseWriter(use_supabase=use_supabase)
+    
     # Initialize generators
     household_gen = HouseholdGenerator(num_households)
     business_gen = BusinessGenerator(num_businesses)
@@ -64,8 +70,17 @@ def generate_all_data(
     households = household_gen.generate_households()
     businesses = business_gen.generate_businesses()
     
+    # Save entities to database
+    logger.info("Saving entities to database...")
+    db_writer.insert_households(households)
+    db_writer.insert_businesses(businesses)
+    
+    
     logger.info(f"Generated {len(households)} households")
     logger.info(f"Generated {len(businesses)} businesses")
+    
+    # Initialize transaction mapper with entity lookups
+    mapper = TransactionMapper(households=households, businesses=businesses)
     
     # Generate transactions day by day
     logger.info("Generating transactions...")
@@ -113,9 +128,11 @@ def generate_all_data(
             )
         )
         
-        # Save to database
-        # TODO: Implement batch insert to Supabase
-        total_transactions += len(daily_transactions)
+        # Map transactions to database schema
+        if daily_transactions:
+            mapped_transactions = mapper.map_batch(daily_transactions)
+            db_writer.insert_money_flow_events(mapped_transactions)
+            total_transactions += len(mapped_transactions)
         
         current_date += timedelta(days=1)
     

@@ -56,11 +56,43 @@ class GovernmentGenerator:
         """Generate government spending transactions"""
         transactions = []
         
-        # TODO: Implement government spending logic
-        # Creates money_flow_events with:
-        # - source: government
-        # - target: business
-        # - flow_type: government_spending
+        # Government spends on 60% of businesses on average
+        num_spending_targets = int(len(businesses) * 0.6) if businesses else 0
+        
+        for _ in range(num_spending_targets):
+            if not businesses:
+                break
+            
+            business = random.choice(businesses)
+            spending_type = random.choice(self.spending_types)
+            
+            # Spending amount varies by type
+            spending_amounts = {
+                "infrastructure": (5000, 50000),
+                "education": (1000, 10000),
+                "healthcare": (2000, 20000),
+                "defense": (10000, 100000),
+                "public_services": (1000, 15000),
+                "subsidies": (500, 5000)
+            }
+            
+            spending_amount = random.uniform(*spending_amounts[spending_type])
+            
+            if scenario:
+                spending_amount *= scenario.impact_multiplier
+            
+            transaction = {
+                "source_sector_code": "GOV_SPENDING",
+                "target_sector_code": business["business_code"],
+                "amount": round(spending_amount, 2),
+                "currency": "LOCAL",
+                "flow_type": "government_spending",
+                "settlement_date": transaction_date.isoformat(),
+                "event_timestamp": f"{transaction_date}T11:00:00Z",
+                "is_domestic": True,
+                "description": f"Government {spending_type} spending to {business['business_code']}"
+            }
+            transactions.append(transaction)
         
         return transactions
     
@@ -73,10 +105,29 @@ class GovernmentGenerator:
         """Generate social transfer transactions"""
         transactions = []
         
-        # TODO: Implement social transfer logic
-        # Creates money_flow_events with:
-        # - source: government
-        # - target: household
-        # - flow_type: social_transfer
+        # Social transfers go to 30% of households (lower income brackets)
+        num_transfer_recipients = int(len(households) * 0.3) if households else 0
+        
+        for i in range(num_transfer_recipients):
+            household_code = f"HH_{i+1:06d}"
+            
+            # Transfer amount (flat amount for most, could be income-tested)
+            transfer_amount = random.uniform(200, 800)
+            
+            if scenario:
+                transfer_amount *= scenario.impact_multiplier
+            
+            transaction = {
+                "source_sector_code": "GOV_TRANSFER",
+                "target_sector_code": household_code,
+                "amount": round(transfer_amount, 2),
+                "currency": "LOCAL",
+                "flow_type": "social_transfer",
+                "settlement_date": transaction_date.isoformat(),
+                "event_timestamp": f"{transaction_date}T08:00:00Z",
+                "is_domestic": True,
+                "description": f"Social transfer to {household_code}"
+            }
+            transactions.append(transaction)
         
         return transactions

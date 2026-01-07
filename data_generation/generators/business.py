@@ -93,11 +93,47 @@ class BusinessGenerator:
         """Generate wage payment transactions"""
         transactions = []
         
-        # TODO: Implement wage payment logic
-        # Creates money_flow_events with:
-        # - source: business
-        # - target: household
-        # - flow_type: wage
+        # Each business pays approximately 5-20 employees depending on size
+        employees_per_business = {
+            "small": random.randint(3, 10),
+            "medium": random.randint(20, 50),
+            "large": random.randint(100, 500)
+        }
+        
+        for i in range(self.num_businesses):
+            business_code = f"BIZ_{i+1:06d}"
+            size_idx = i % 3  # Distribute sizes
+            size = self.size_categories[size_idx]
+            num_employees = employees_per_business[size]
+            
+            # Pay wages to random employees
+            for _ in range(num_employees):
+                household_idx = random.randint(0, len(households) - 1) if households else 0
+                household_code = f"HH_{household_idx + 1:06d}"
+                
+                # Wage based on business size
+                base_wages = {
+                    "small": (1000, 3000),
+                    "medium": (2000, 5000),
+                    "large": (3000, 8000)
+                }
+                wage_amount = random.uniform(*base_wages[size])
+                
+                if scenario:
+                    wage_amount *= scenario.impact_multiplier
+                
+                transaction = {
+                    "source_sector_code": business_code,
+                    "target_sector_code": household_code,
+                    "amount": round(wage_amount, 2),
+                    "currency": "LOCAL",
+                    "flow_type": "wage",
+                    "settlement_date": transaction_date.isoformat(),
+                    "event_timestamp": f"{transaction_date}T09:00:00Z",
+                    "is_domestic": True,
+                    "description": f"Wage payment from {business_code}"
+                }
+                transactions.append(transaction)
         
         return transactions
     
@@ -109,11 +145,38 @@ class BusinessGenerator:
         """Generate tax payment transactions"""
         transactions = []
         
-        # TODO: Implement tax payment logic
-        # Creates money_flow_events with:
-        # - source: business
-        # - target: government
-        # - flow_type: tax
+        # 30% of businesses pay taxes on any given monthly cycle
+        for i in range(self.num_businesses):
+            if random.random() > 0.3:
+                continue
+            
+            business_code = f"BIZ_{i+1:06d}"
+            size_idx = i % 3
+            size = self.size_categories[size_idx]
+            
+            # Tax amount based on business size (rough estimate)
+            tax_bases = {
+                "small": (500, 2000),
+                "medium": (2000, 8000),
+                "large": (8000, 30000)
+            }
+            tax_amount = random.uniform(*tax_bases[size])
+            
+            if scenario:
+                tax_amount *= scenario.impact_multiplier
+            
+            transaction = {
+                "source_sector_code": business_code,
+                "target_sector_code": "GOV_REVENUE",
+                "amount": round(tax_amount, 2),
+                "currency": "LOCAL",
+                "flow_type": "tax_payment",
+                "settlement_date": transaction_date.isoformat(),
+                "event_timestamp": f"{transaction_date}T10:00:00Z",
+                "is_domestic": True,
+                "description": f"Tax payment from {business_code}"
+            }
+            transactions.append(transaction)
         
         return transactions
     
@@ -125,10 +188,36 @@ class BusinessGenerator:
         """Generate business-to-business transactions"""
         transactions = []
         
-        # TODO: Implement B2B transaction logic
-        # Creates money_flow_events with:
-        # - source: business
-        # - target: business
-        # - flow_type: b2b_payment
+        # 40% of businesses engage in B2B transactions daily
+        for i in range(self.num_businesses):
+            if random.random() > 0.4:
+                continue
+            
+            buyer_code = f"BIZ_{i+1:06d}"
+            seller_idx = random.randint(0, self.num_businesses - 1)
+            seller_code = f"BIZ_{seller_idx + 1:06d}"
+            
+            # Avoid self-transactions
+            if buyer_code == seller_code:
+                continue
+            
+            # B2B transaction amount
+            b2b_amount = random.uniform(1000, 50000)
+            
+            if scenario:
+                b2b_amount *= scenario.impact_multiplier
+            
+            transaction = {
+                "source_sector_code": seller_code,
+                "target_sector_code": buyer_code,
+                "amount": round(b2b_amount, 2),
+                "currency": "LOCAL",
+                "flow_type": "b2b_payment",
+                "settlement_date": transaction_date.isoformat(),
+                "event_timestamp": f"{transaction_date}T{random.randint(9, 17):02d}:{random.randint(0, 59):02d}:00Z",
+                "is_domestic": True,
+                "description": f"B2B transaction from {seller_code} to {buyer_code}"
+            }
+            transactions.append(transaction)
         
         return transactions
