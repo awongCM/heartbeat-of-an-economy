@@ -1,6 +1,6 @@
 # 💓 Heartbeat of an Economy
 
-_A lakehouse simulation of money flowing through a fictitious country_
+_A lakehouse simulation of money economics flowing through a fictitious country_
 
 ---
 
@@ -297,6 +297,7 @@ This starts:
 - Auto-runs all migrations from `supabase/migrations/`
 
 **What migrations do:**
+
 - **001_initial_schema.sql** — Creates tables (`households`, `businesses`, `money_flow_events`, etc.)
 - **002_money_flow_tables.sql** — Creates fact and dimension tables with indexes
 - **003_seed_reference_data.sql** — Seeds immutable reference data:
@@ -342,12 +343,14 @@ This generates and populates Supabase with:
 - 2 years of daily economic transactions (~500K-1M money flow records) ✓
 
 **Note:** Full 2-year generation may take 20-30 minutes. For testing, set shorter date ranges in `.env`:
+
 ```bash
 SEED_START_DATE=2023-01-01
 SEED_END_DATE=2023-01-31  # Just January for quick testing
 ```
 
 **Verify in Supabase Studio** (`http://localhost:54321`) → **SQL Editor**:
+
 ```sql
 SELECT COUNT(*) FROM households;        -- Should be ~10,000
 SELECT COUNT(*) FROM businesses;        -- Should be ~1,000
@@ -401,8 +404,9 @@ python scripts/generate_incremental_data.py \
 ```
 
 **What this does:**
+
 - Fetches existing households and businesses from database
-- Generates new transactions for the specified date range  
+- Generates new transactions for the specified date range
 - Inserts into Supabase `money_flow_events` table
 - Does NOT recreate entities (reuses existing ones)
 
@@ -414,6 +418,7 @@ python -m etl.run_pipeline
 ```
 
 **What happens:**
+
 1. Checks checkpoint file (`checkpoints/money_flow_events.json`)
 2. Extracts only records created **after** last checkpoint timestamp
 3. Transforms and validates the new data
@@ -425,21 +430,21 @@ python -m etl.run_pipeline
 ```bash
 # Check total records in Iceberg
 docker exec heartbeat-trino trino --execute "
-SELECT COUNT(*) as total_records 
+SELECT COUNT(*) as total_records
 FROM iceberg.heartbeat_economy.fact_money_flow"
 
 # Check date range
 docker exec heartbeat-trino trino --execute "
-SELECT MIN(settlement_date), MAX(settlement_date), COUNT(*) 
+SELECT MIN(settlement_date), MAX(settlement_date), COUNT(*)
 FROM iceberg.heartbeat_economy.fact_money_flow"
 ```
 
 #### Full vs Incremental Mode
 
-| Mode | Command | When to Use | What It Does |
-|------|---------|-------------|--------------|
-| **Full** | `python -m etl.run_pipeline full` | Initial load, backfill, reprocessing | Extracts ALL records from Supabase |
-| **Incremental** | `python -m etl.run_pipeline` | Regular operations | Extracts only NEW records since last checkpoint |
+| Mode            | Command                           | When to Use                          | What It Does                                    |
+| --------------- | --------------------------------- | ------------------------------------ | ----------------------------------------------- |
+| **Full**        | `python -m etl.run_pipeline full` | Initial load, backfill, reprocessing | Extracts ALL records from Supabase              |
+| **Incremental** | `python -m etl.run_pipeline`      | Regular operations                   | Extracts only NEW records since last checkpoint |
 
 #### Checkpoint Management
 
@@ -466,7 +471,6 @@ for week in "2023-01-08 2023-01-14" \
 done
 ```
 
-
 ### Step 6: Query Iceberg via Trino
 
 Trino is now connected to your Iceberg data lake and ready to query!
@@ -478,9 +482,10 @@ docker exec heartbeat-trino trino --execute "YOUR_SQL_QUERY_HERE"
 ```
 
 **Example:**
+
 ```bash
 docker exec heartbeat-trino trino --execute "
-SELECT 
+SELECT
   settlement_date,
   source_entity_type,
   target_entity_type,
@@ -500,6 +505,7 @@ docker exec -it heartbeat-trino trino
 ```
 
 Then run queries interactively:
+
 ```sql
 USE iceberg.heartbeat_economy;
 
@@ -526,6 +532,7 @@ ORDER BY total DESC;
 Open in browser: **http://localhost:8080**
 
 Features:
+
 - View running/completed queries
 - See query execution plans
 - Monitor cluster performance
@@ -534,11 +541,13 @@ Features:
 #### Option 4: Python Client
 
 Install the Trino Python client:
+
 ```bash
 pip install trino
 ```
 
 Run queries from Python:
+
 ```python
 from trino.dbapi import connect
 
@@ -567,9 +576,10 @@ for row in cur.fetchall():
 #### Option 5: SQL Script Files
 
 Create a query file:
+
 ```bash
 cat > my_query.sql << 'EOF'
-SELECT 
+SELECT
   flow_type,
   source_entity_type,
   target_entity_type,
@@ -614,8 +624,9 @@ SELECT * FROM iceberg.heartbeat_economy."fact_money_flow$snapshots";
 #### Example Analytical Queries
 
 **Daily Economic Activity:**
+
 ```sql
-SELECT 
+SELECT
   settlement_date,
   is_domestic,
   SUM(CASE WHEN flow_type = 'wage' THEN amount ELSE 0 END) as wages,
@@ -628,8 +639,9 @@ ORDER BY settlement_date DESC;
 ```
 
 **Sector-to-Sector Flows:**
+
 ```sql
-SELECT 
+SELECT
   source_entity_type as from_sector,
   target_entity_type as to_sector,
   flow_type,
@@ -642,8 +654,9 @@ ORDER BY total_flow DESC;
 ```
 
 **Domestic vs Foreign Trade Balance:**
+
 ```sql
-SELECT 
+SELECT
   settlement_date,
   SUM(CASE WHEN flow_type = 'export_revenue' THEN amount ELSE 0 END) as exports,
   SUM(CASE WHEN flow_type = 'import_cost' THEN amount ELSE 0 END) as imports,
@@ -656,26 +669,29 @@ ORDER BY settlement_date;
 ```
 
 **Time-Travel Query (requires multiple snapshots):**
+
 ```sql
 -- Query data as of a specific snapshot
 SELECT COUNT(*), SUM(amount)
-FROM iceberg.heartbeat_economy.fact_money_flow 
+FROM iceberg.heartbeat_economy.fact_money_flow
 FOR VERSION AS OF 12345678901234567890;
 
 -- Query data as of specific timestamp
 SELECT COUNT(*), SUM(amount)
-FROM iceberg.heartbeat_economy.fact_money_flow 
+FROM iceberg.heartbeat_economy.fact_money_flow
 FOR TIMESTAMP AS OF TIMESTAMP '2023-01-15 00:00:00 UTC';
 ```
 
 ---
 
 **Catalog Structure:**
+
 - **Catalog:** `iceberg`
 - **Schema/Database:** `heartbeat_economy`
 - **Table:** `fact_money_flow`
 
 **Available Columns:**
+
 ```
 event_id, transaction_id, event_timestamp, settlement_date,
 amount, currency, source_entity_id, source_entity_type,
@@ -685,7 +701,6 @@ source_system, and more...
 ```
 
 Use `DESCRIBE iceberg.heartbeat_economy.fact_money_flow` to see the full schema.
-
 
 ### Step 7: Launch Dashboard
 
@@ -767,18 +782,21 @@ python -m etl.run_pipeline full
 This usually means Trino can't access MinIO. Check:
 
 1. **Verify Trino has S3 credentials:**
+
 ```bash
 docker exec heartbeat-trino env | grep AWS
 # Should show: AWS_ACCESS_KEY_ID=minioadmin, AWS_SECRET_ACCESS_KEY=minioadmin
 ```
 
 2. **Check Trino catalog configuration:**
+
 ```bash
 cat config/trino/catalog/iceberg.properties
 # Should include: fs.native-s3.enabled=true, s3.endpoint=http://minio:9000
 ```
 
 3. **Restart Trino after config changes:**
+
 ```bash
 docker-compose restart trino
 # Wait 20 seconds for Trino to become healthy
@@ -786,6 +804,7 @@ docker ps | grep trino  # Status should show (healthy)
 ```
 
 4. **Test basic connectivity:**
+
 ```bash
 # Can Trino see the table schema?
 docker exec heartbeat-trino trino --execute "DESCRIBE iceberg.heartbeat_economy.fact_money_flow"
@@ -816,6 +835,7 @@ pip install "pyiceberg[pyiceberg-core]"
 **Iceberg table creation fails with AWS region error:**
 
 Ensure `.env` has:
+
 ```
 AWS_REGION=us-east-1
 AWS_ACCESS_KEY_ID=minioadmin
@@ -823,6 +843,7 @@ AWS_SECRET_ACCESS_KEY=minioadmin
 ```
 
 Then restart services:
+
 ```bash
 docker-compose down
 docker-compose up -d minio iceberg-rest trino
@@ -831,12 +852,12 @@ docker-compose up -d minio iceberg-rest trino
 **Data generation "duplicate key" errors:**
 
 Reset the database first:
+
 ```bash
 supabase db reset --yes
 # Then re-run
 python -m data_generation.generate_seed_data
 ```
-
 
 ---
 
