@@ -38,6 +38,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+spark = ["pyspark>=3.5.0"]
 dev = [
     "pytest>=7.4.0",
     "pytest-cov>=4.1.0",
@@ -46,6 +47,17 @@ dev = [
     "mypy>=1.7.0",
     "ipython>=8.17.0",
     "jupyter>=1.0.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["etl*", "data_generation*", "analytics*", "dashboard*", "scripts*"]
+exclude = [
+    "tests*",
+    "docs*",
+    "checkpoints*",
+    "config*",
+    "iceberg*",
+    "supabase*",
 ]
 
 [tool.black]

@@ -4,6 +4,13 @@ pipeline:
   name: heartbeat_economy_etl
   version: "1.0"
   
+  # Execution Mode
+  # - pandas: For incremental loads and small-medium datasets (<10M records)
+  # - spark: For large-scale reprocessing and historical backfills
+  execution:
+    default_mode: pandas
+    auto_switch_threshold: 1000000  # Switch to Spark if > 1M records detected
+    
   # Extraction Settings
   extraction:
     source: supabase
@@ -24,6 +31,18 @@ pipeline:
     write_mode: append
     partition_by: settlement_date
     sort_by: [event_timestamp]
+    
+  # Spark-specific Settings
+  spark:
+    enabled: ${SPARK_ENABLED:false}
+    app_name: heartbeat_economy_etl
+    executor_memory: ${SPARK_EXECUTOR_MEMORY:4g}
+    driver_memory: ${SPARK_DRIVER_MEMORY:2g}
+    executor_cores: ${SPARK_EXECUTOR_CORES:2}
+    num_partitions: ${SPARK_NUM_PARTITIONS:10}
+    adaptive_execution: true
+    reprocess_batch_size_days: 30
+    optimize_after_load: true
     
   # Checkpoint Settings
   checkpoint:

@@ -36,7 +36,7 @@ class IcebergLoader:
     
     def load_fact_money_flow(self, data: pd.DataFrame):
         """
-        Load data into fact_money_flow table
+        Load data into fact_money_flow table with full 33-field enriched schema
         
         Args:
             data: Transformed DataFrame to load
@@ -59,33 +59,43 @@ class IcebergLoader:
             available_columns = [col for col in iceberg_column_names if col in data.columns]
             data_filtered = data[available_columns].copy()
             
-            # Convert pandas DataFrame to PyArrow table
+            # Convert pandas DataFrame to PyArrow table with proper schema
             import pyarrow as pa
             import pyarrow.compute as pc
             from decimal import Decimal
             
-            # Convert amount to Decimal if needed
+            # Convert amount to Decimal with proper precision (18, 2)
             if 'amount' in data_filtered.columns:
-                data_filtered['amount'] = data_filtered['amount'].apply(lambda x: Decimal(str(x)) if pd.notnull(x) else None)
+                data_filtered['amount'] = data_filtered['amount'].apply(
+                    lambda x: Decimal(str(round(float(x), 2))) if pd.notnull(x) else None
+                )
             
-            # Convert to Arrow first
-            arrow_table = pa.Table.from_pandas(data_filtered)
-            
-            # Fix timestamp columns: remove timezone and convert ns to us
-            for col_name in arrow_table.column_names:
-                col = arrow_table.column(col_name)
-                if pa.types.is_timestamp(col.type):
-                    # Remove timezone if present, convert to microsecond precision
-                    if col.type.tz is not None:
-                        # Cast to timestamp without timezone (UTC)
-                        new_col = pc.cast(col, pa.timestamp('us'))
-                    elif col.type.unit == 'ns':
-                        # Just convert ns to us
-                        new_col = pc.cast(col, pa.timestamp('us'))
+            # Convert to Arrow with explicit schema to enforce nullability
+            arrow_schema_fields = []
+            for field in iceberg_schema.fields:
+                if field.name in data_filtered.columns:
+                    # Map Iceberg types to PyArrow types
+                    if str(field.field_type).startswith('decimal'):
+                        arrow_type = pa.decimal128(18, 2)
+                    elif str(field.field_type) == 'timestamp':
+                        arrow_type = pa.timestamp('us')
+                    elif str(field.field_type) == 'date':
+                        arrow_type = pa.date32()
+                    elif str(field.field_type) == 'boolean':
+                        arrow_type = pa.bool_()
+                    elif str(field.field_type) == 'string':
+                        arrow_type = pa.string()
                     else:
-                        continue
-                    idx = arrow_table.schema.get_field_index(col_name)
-                    arrow_table = arrow_table.set_column(idx, col_name, new_col)
+                        arrow_type = pa.string()  # Default
+                    
+                    # Set nullable based on field requirement
+                    nullable = not field.required
+                    arrow_schema_fields.append(pa.field(field.name, arrow_type, nullable=nullable))
+            
+            target_schema = pa.schema(arrow_schema_fields)
+            
+            # Convert to Arrow table
+            arrow_table = pa.Table.from_pandas(data_filtered, schema=target_schema, safe=False)
             
             # Write data (append mode)
             table.append(arrow_table)
@@ -94,6 +104,7 @@ class IcebergLoader:
             
         except Exception as e:
             logger.error(f"Failed to load data: {e}")
+            raise
             raise
     
     def load_dimension(self, dimension_name: str, data: pd.DataFrame):

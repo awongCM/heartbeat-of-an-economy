@@ -252,6 +252,9 @@ By working through this project, you will practice:
 ### Prerequisites
 
 - Python 3.11+
+- **Java 17+** (for Spark mode) - Check with `java -version`
+  - Install via SDKMAN: `sdk install java 17.0.13-amzn` or
+  - Install via Homebrew: `brew install openjdk@17`
 - Docker & Docker Compose
 - Supabase CLI (`brew install supabase/tap/supabase` on macOS)
 - Basic understanding of lakehouse concepts
@@ -265,8 +268,18 @@ cd heartbeat-of-an-economy
 # Create and activate virtual environment
 python -m venv venv
 source venv/bin/activate  # On Windows: venv\Scripts\activate
+
+# Verify virtual environment is active (should show venv path)
+which python  # Should show: /path/to/heartbeat-of-an-economy/venv/bin/python
+
+# Basic installation (pandas-based ETL)
 pip install -r requirements.txt
+
+# OR with Spark support for large-scale processing
+pip install -e ".[spark]"
 ```
+
+> **Note**: Spark support is optional. Use it for large-scale reprocessing (>10M records) or historical backfills. See [docs/SPARK_INTEGRATION.md](docs/SPARK_INTEGRATION.md) for details.
 
 ### Step 2: Configure Environment
 
@@ -375,7 +388,11 @@ Then re-run data generation.
 ### Step 5: Run ETL Pipeline (Initial Load)
 
 ```bash
+# Default (pandas-based, recommended for initial setup)
 python -m etl.run_pipeline full
+
+# OR with Spark for large initial loads
+python -m etl.run_pipeline full --execution-mode spark
 ```
 
 This:
@@ -384,6 +401,8 @@ This:
 2. **Transforms** them (adds metadata, deduplicates)
 3. **Loads** into Iceberg table (written to MinIO)
 4. **Saves checkpoint** for next incremental run
+
+> **Execution modes**: Use `pandas` (default) for normal loads. Use `spark` for large-scale processing (>10M records). See [Spark Integration Guide](docs/SPARK_INTEGRATION.md).
 
 After completion, check **MinIO** (`http://localhost:9000`):
 
@@ -441,10 +460,22 @@ FROM iceberg.heartbeat_economy.fact_money_flow"
 
 #### Full vs Incremental Mode
 
-| Mode            | Command                           | When to Use                          | What It Does                                    |
-| --------------- | --------------------------------- | ------------------------------------ | ----------------------------------------------- |
-| **Full**        | `python -m etl.run_pipeline full` | Initial load, backfill, reprocessing | Extracts ALL records from Supabase              |
-| **Incremental** | `python -m etl.run_pipeline`      | Regular operations                   | Extracts only NEW records since last checkpoint |
+| Mode            | Command                                      | When to Use                          | What It Does                                    |
+| --------------- | -------------------------------------------- | ------------------------------------ | ----------------------------------------------- |
+| **Full**        | `python -m etl.run_pipeline full`            | Initial load, backfill, reprocessing | Extracts ALL records from Supabase              |
+| **Incremental** | `python -m etl.run_pipeline`                 | Regular operations                   | Extracts only NEW records since last checkpoint |
+| **Reprocess**   | `python -m etl.run_pipeline reprocess --...` | Large historical backfills           | Batch processing with Spark (multi-year data)   |
+
+> **For large-scale reprocessing**: Use the Spark-based reprocessing mode. Example:
+>
+> ```bash
+> python -m scripts.run_large_scale_reprocessing \
+>   --start-date 2020-01-01 \
+>   --end-date 2024-12-31 \
+>   --batch-size-days 30
+> ```
+>
+> See [Spark Integration Guide](docs/SPARK_INTEGRATION.md) for details.
 
 #### Checkpoint Management
 
